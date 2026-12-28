@@ -1,0 +1,5 @@
+/go/coverage.out
+/java/target/
+/web/coverage/
+/web/node_modules/
+/sonar-input.txt

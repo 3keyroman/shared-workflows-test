@@ -1,0 +1,62 @@
+name: Check PR
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+
+permissions:
+  contents: read
+
+jobs:
+  test:
+    name: Test
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+
+      - uses: actions/setup-go@d8cbb8045d7f43706b9177cceb36c1f91a6644d5 # v7.1.0
+        with:
+          go-version-file: go/go.mod
+          cache: false
+
+      - uses: actions/setup-java@03ad4de0992f5dab5e18fcb136590ce7c4a0ac95 # v5.6.0
+        with:
+          distribution: temurin
+          java-version: "21"
+
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: "24"
+          package-manager-cache: false
+
+      - name: Test Go
+        working-directory: go
+        run: go test -coverprofile=coverage.out ./...
+
+      - name: Test Java
+        working-directory: java
+        run: mvn --batch-mode --no-transfer-progress test
+
+      # Starts in the repository root, so the report names the files by their path from there.
+      - name: Test TypeScript
+        run: |
+          mkdir -p web/coverage
+          node --test --experimental-test-coverage \
+            --test-reporter=spec --test-reporter-destination=stdout \
+            --test-reporter=lcov --test-reporter-destination=web/coverage/lcov.info \
+            "web/test/*.test.ts"
+
+      - name: Hand over the analysis inputs
+        uses: OmniTrustILM/.github/.github/actions/sonar-inputs@feature/sonar-shared-workflow
+        with:
+          paths: |
+            go/coverage.out
+            java/target/classes
+            java/target/test-classes
+            java/target/dependency/*.jar
+            java/target/site/jacoco/jacoco.xml
+            web/coverage/lcov.info
